@@ -1,223 +1,119 @@
-/* ================================
-   CHRISTMAS WONDERLAND — INTERACTIONS
-   Tuyết nền + chạm màn hình tạo mưa tuyết
-================================ */
-
+/* CHRISTMAS WONDERLAND — JAVASCRIPT
+   Chạm màn hình: tạo tuyết. Nút riêng: mở lời chúc / mở quà / mở nhạc. */
 const scene = document.getElementById("scene");
-const canvas = document.getElementById("snowCanvas");
+const canvas = document.getElementById("snow");
 const ctx = canvas.getContext("2d");
-const touchMessage = document.getElementById("touchMessage");
+const flakes = [];
+let burstFlakes = [];
+let w = 0, h = 0;
+const isPhone = () => window.innerWidth < 650;
 
-let width = 0;
-let height = 0;
-let flakes = [];
-let particles = [];
-const ambientFlakeCount = window.innerWidth < 700 ? 75 : 125;
-
-function resizeCanvas() {
+function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  width = scene.clientWidth;
-  height = scene.clientHeight;
-  canvas.width = Math.round(width * dpr);
-  canvas.height = Math.round(height * dpr);
+  w = scene.clientWidth; h = scene.clientHeight;
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  flakes = Array.from({ length: ambientFlakeCount }, () => makeFlake(true));
+  flakes.length = 0;
+  const count = isPhone() ? 65 : 115;
+  for (let i = 0; i < count; i++) flakes.push(newFlake(true));
 }
-
-function makeFlake(randomY = false) {
+function newFlake(random = false) {
   return {
-    x: Math.random() * width,
-    y: randomY ? Math.random() * height : -12,
-    radius: 1 + Math.random() * 3.2,
-    speed: .55 + Math.random() * 1.65,
-    drift: -.45 + Math.random() * .9,
-    opacity: .35 + Math.random() * .6,
-    wobble: Math.random() * Math.PI * 2
+    x: Math.random() * w, y: random ? Math.random() * h : -12,
+    r: .8 + Math.random() * 2.6, vy: .45 + Math.random() * 1.5,
+    vx: -.35 + Math.random() * .7, a: .3 + Math.random() * .65,
+    phase: Math.random() * 6.28
   };
 }
-
-function createTouchSnow(x, y) {
-  // Mỗi lần chạm tạo một cụm 45–70 bông tuyết rơi từ vị trí ngón tay.
-  const amount = 45 + Math.floor(Math.random() * 26);
-  for (let i = 0; i < amount; i++) {
-    const angle = Math.random() * Math.PI * 2;
-    const velocity = .7 + Math.random() * 3.1;
-    particles.push({
-      x, y,
-      vx: Math.cos(angle) * velocity,
-      vy: Math.abs(Math.sin(angle) * velocity) + .5,
-      radius: 1.5 + Math.random() * 3.2,
-      life: 100 + Math.random() * 65,
-      maxLife: 165,
-      spin: Math.random() * 6
+function burst(x, y) {
+  const n = 36 + Math.floor(Math.random() * 20);
+  for (let i = 0; i < n; i++) {
+    burstFlakes.push({
+      x, y, vx: (Math.random() - .5) * 3.6,
+      vy: .5 + Math.random() * 3.2, r: 1.3 + Math.random() * 2.8,
+      life: 100 + Math.random() * 55, max: 155, rot: Math.random() * 6
     });
   }
-  // Giới hạn số hạt để điện thoại cấu hình thấp vẫn chạy mượt.
-  if (particles.length > 900) particles.splice(0, particles.length - 900);
+  if (burstFlakes.length > 700) burstFlakes.splice(0, burstFlakes.length - 700);
 }
-
-function drawSnowflake(x, y, radius, alpha, rotation = 0) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(rotation);
-  ctx.strokeStyle = `rgba(255, 250, 239, ${alpha})`;
-  ctx.lineWidth = Math.max(.7, radius * .32);
-  ctx.lineCap = "round";
-  for (let arm = 0; arm < 6; arm++) {
+function drawCrystal(x, y, r, alpha, rot) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  ctx.strokeStyle = `rgba(255,250,235,${alpha})`;
+  ctx.lineWidth = Math.max(.7, r * .28); ctx.lineCap = "round";
+  for (let i = 0; i < 6; i++) {
     ctx.rotate(Math.PI / 3);
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(0, radius * 2.2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(0, radius * 1.25);
-    ctx.lineTo(-radius * .55, radius * 1.75);
-    ctx.moveTo(0, radius * 1.25);
-    ctx.lineTo(radius * .55, radius * 1.75);
-    ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, r * 2.1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, r * 1.15); ctx.lineTo(-r * .5, r * 1.65);
+    ctx.moveTo(0, r * 1.15); ctx.lineTo(r * .5, r * 1.65); ctx.stroke();
   }
   ctx.restore();
 }
-
 function animate() {
-  ctx.clearRect(0, 0, width, height);
-
-  // Tuyết rơi tự nhiên liên tục.
-  for (const flake of flakes) {
-    flake.wobble += .012;
-    flake.x += flake.drift + Math.sin(flake.wobble) * .25;
-    flake.y += flake.speed;
-    if (flake.y > height + 12) Object.assign(flake, makeFlake(false));
-    if (flake.x < -12) flake.x = width + 12;
-    if (flake.x > width + 12) flake.x = -12;
-
-    ctx.beginPath();
-    ctx.fillStyle = `rgba(255, 250, 239, ${flake.opacity})`;
-    ctx.shadowColor = "rgba(255,255,255,.9)";
-    ctx.shadowBlur = flake.radius * 3;
-    ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
-    ctx.fill();
+  ctx.clearRect(0, 0, w, h);
+  for (const f of flakes) {
+    f.phase += .012; f.x += f.vx + Math.sin(f.phase) * .22; f.y += f.vy;
+    if (f.y > h + 10) Object.assign(f, newFlake());
+    if (f.x < -10) f.x = w + 10;
+    if (f.x > w + 10) f.x = -10;
+    ctx.beginPath(); ctx.fillStyle = `rgba(255,250,240,${f.a})`;
+    ctx.shadowColor = "#fff"; ctx.shadowBlur = f.r * 3;
+    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
   }
-
-  // Tuyết đặc biệt xuất hiện tại điểm người dùng chạm.
-  ctx.shadowColor = "#fff";
-  ctx.shadowBlur = 8;
-  particles = particles.filter(p => p.life > 0 && p.y < height + 30);
-  for (const p of particles) {
-    p.x += p.vx;
-    p.y += p.vy;
-    p.vy += .012;
-    p.vx *= .993;
-    p.life--;
-    const alpha = Math.max(0, p.life / p.maxLife);
-    drawSnowflake(p.x, p.y, p.radius, alpha, p.spin);
+  burstFlakes = burstFlakes.filter(p => p.life-- > 0 && p.y < h + 20);
+  for (const p of burstFlakes) {
+    p.x += p.vx; p.y += p.vy; p.vy += .012; p.vx *= .994;
+    drawCrystal(p.x, p.y, p.r, Math.max(0, p.life / p.max), p.rot);
   }
-
   requestAnimationFrame(animate);
 }
-
-let messageTimer;
-function showTouchMessage() {
-  touchMessage.classList.add("show");
-  clearTimeout(messageTimer);
-  messageTimer = setTimeout(() => touchMessage.classList.remove("show"), 850);
-}
-
-scene.addEventListener("pointerdown", event => {
-  // Tọa độ chạm chính xác trong khung cảnh.
+scene.addEventListener("pointerdown", e => {
+  // Bỏ qua thao tác trên các nút và hộp thoại để không kích hoạt tuyết ngoài ý muốn.
+  if (e.target.closest("button, .modal-panel")) return;
   const rect = scene.getBoundingClientRect();
-  createTouchSnow(event.clientX - rect.left, event.clientY - rect.top);
-  showTouchMessage();
+  burst(e.clientX - rect.left, e.clientY - rect.top);
 }, { passive: true });
 
-window.addEventListener("resize", resizeCanvas);
-resizeCanvas();
-animate();
-
-
-/* Nhạc Noel: giai điệu chuông tự tạo bằng Web Audio API.
-   Bài sử dụng giai điệu truyền thống "We Wish You a Merry Christmas".
-   Trình duyệt chỉ phát nhạc sau khi người dùng bấm nút (quy định autoplay). */
-const musicButton = document.getElementById("musicButton");
-const musicStatus = document.getElementById("musicStatus");
-let audioContext = null;
-let musicTimer = null;
-let musicPlaying = false;
-let noteIndex = 0;
-let activeOscillators = [];
-
-const NOTE = {
-  C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46,
-  G5: 783.99, A5: 880, B5: 987.77, C6: 1046.5,
-  D6: 1174.66, E6: 1318.51, G4: 392
-};
-const carol = [
-  ["G5",.34],["C6",.34],["C6",.18],["D6",.18],["C6",.18],["B5",.18],["A5",.34],
-  ["A5",.34],["A5",.18],["D6",.18],["D6",.18],["E6",.18],["D6",.18],["C6",.34],
-  ["B5",.34],["B5",.18],["E6",.18],["E6",.18],["F5",.18],["E6",.18],["D6",.34],
-  ["C6",.34],["A5",.34],["G5",.34],["C6",.34]
-];
-
-function playBell(frequency, duration) {
-  if (!audioContext || audioContext.state === "closed") return;
-  const osc = audioContext.createOscillator();
-  const gain = audioContext.createGain();
-  const shimmer = audioContext.createOscillator();
-  const shimmerGain = audioContext.createGain();
-
-  osc.type = "sine";
-  osc.frequency.value = frequency;
-  shimmer.type = "sine";
-  shimmer.frequency.value = frequency * 2.01;
-
-  const now = audioContext.currentTime;
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(0.16, now + 0.025);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration * 1.8);
-  shimmerGain.gain.setValueAtTime(0.0001, now);
-  shimmerGain.gain.exponentialRampToValueAtTime(0.035, now + 0.02);
-  shimmerGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-
-  osc.connect(gain).connect(audioContext.destination);
-  shimmer.connect(shimmerGain).connect(audioContext.destination);
-  osc.start(now); shimmer.start(now);
-  osc.stop(now + duration * 1.9);
-  shimmer.stop(now + duration);
-  activeOscillators.push(osc, shimmer);
+function openModal(id) {
+  const modal = document.getElementById(id);
+  modal.classList.add("open");
+  modal.setAttribute("aria-hidden", "false");
 }
-
-function scheduleCarol() {
-  if (!musicPlaying) return;
-  const [name, beat] = carol[noteIndex];
-  playBell(NOTE[name], beat);
-  noteIndex = (noteIndex + 1) % carol.length;
-  musicTimer = setTimeout(scheduleCarol, beat * 480);
+function closeModal(id) {
+  const modal = document.getElementById(id);
+  modal.classList.remove("open");
+  modal.setAttribute("aria-hidden", "true");
 }
-
-async function startMusic() {
-  const AudioCtx = window.AudioContext || window.webkitAudioContext;
-  if (!AudioCtx) {
-    musicStatus.textContent = "Trình duyệt này không hỗ trợ phát nhạc";
-    return;
-  }
-  if (!audioContext || audioContext.state === "closed") audioContext = new AudioCtx();
-  if (audioContext.state === "suspended") await audioContext.resume();
-  musicPlaying = true;
-  musicButton.textContent = "❚❚ Tạm dừng nhạc";
-  musicButton.setAttribute("aria-pressed", "true");
-  musicStatus.textContent = "♪ We Wish You a Merry Christmas";
-  scheduleCarol();
-}
-
-function stopMusic() {
-  musicPlaying = false;
-  clearTimeout(musicTimer);
-  musicButton.textContent = "▶ Phát nhạc Noel";
-  musicButton.setAttribute("aria-pressed", "false");
-  musicStatus.textContent = "Nhạc đang tạm dừng";
-}
-
-musicButton.addEventListener("click", () => {
-  if (musicPlaying) stopMusic();
-  else startMusic();
+document.getElementById("wishButton").addEventListener("click", () => openModal("wishModal"));
+document.getElementById("giftButton").addEventListener("click", () => {
+  document.getElementById("present").classList.remove("opened");
+  document.getElementById("giftReveal").textContent = "Chạm vào hộp quà để mở bất ngờ nhé!";
+  openModal("giftModal");
 });
+document.querySelectorAll("[data-close]").forEach(el => el.addEventListener("click", () => {
+  closeModal(el.dataset.close === "wish" ? "wishModal" : "giftModal");
+}));
+document.getElementById("openPresent").addEventListener("click", () => {
+  document.getElementById("present").classList.add("opened");
+  document.getElementById("giftReveal").textContent =
+    "🎄 Món quà dành tặng bạn: Một năm mới bình an, nhiều sức khỏe, may mắn và thật nhiều niềm vui! ✨";
+  const rect = document.getElementById("present").getBoundingClientRect();
+  burst(rect.left + rect.width / 2, rect.top + rect.height / 2);
+});
+
+// Nhac.vn không công bố URL audio trực tiếp trong trang bài hát.
+// Thử autoplay trang bài hát trong iframe; nếu bị trình duyệt chặn,
+// nút nhạc mở bài hát chính thức để người dùng bấm phát.
+const musicFrame = document.getElementById("musicFrame");
+const songUrl = "https://nhac.vn/bai-hat/we-wish-you-a-merry-christmas-the-bell-kids-soQA70O";
+const musicButton = document.getElementById("musicButton");
+let musicOpened = false;
+musicFrame.addEventListener("load", () => { musicOpened = true; });
+musicButton.addEventListener("click", () => {
+  window.open(songUrl, "_blank", "noopener,noreferrer");
+  musicButton.textContent = "♫";
+  musicButton.setAttribute("aria-label", "Đã mở bài hát trên Nhac.vn");
+});
+window.addEventListener("resize", resize);
+resize();
+animate();
