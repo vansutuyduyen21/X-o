@@ -133,3 +133,91 @@ scene.addEventListener("pointerdown", event => {
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
 animate();
+
+
+/* Nhạc Noel: giai điệu chuông tự tạo bằng Web Audio API.
+   Bài sử dụng giai điệu truyền thống "We Wish You a Merry Christmas".
+   Trình duyệt chỉ phát nhạc sau khi người dùng bấm nút (quy định autoplay). */
+const musicButton = document.getElementById("musicButton");
+const musicStatus = document.getElementById("musicStatus");
+let audioContext = null;
+let musicTimer = null;
+let musicPlaying = false;
+let noteIndex = 0;
+let activeOscillators = [];
+
+const NOTE = {
+  C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46,
+  G5: 783.99, A5: 880, B5: 987.77, C6: 1046.5,
+  D6: 1174.66, E6: 1318.51, G4: 392
+};
+const carol = [
+  ["G5",.34],["C6",.34],["C6",.18],["D6",.18],["C6",.18],["B5",.18],["A5",.34],
+  ["A5",.34],["A5",.18],["D6",.18],["D6",.18],["E6",.18],["D6",.18],["C6",.34],
+  ["B5",.34],["B5",.18],["E6",.18],["E6",.18],["F5",.18],["E6",.18],["D6",.34],
+  ["C6",.34],["A5",.34],["G5",.34],["C6",.34]
+];
+
+function playBell(frequency, duration) {
+  if (!audioContext || audioContext.state === "closed") return;
+  const osc = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  const shimmer = audioContext.createOscillator();
+  const shimmerGain = audioContext.createGain();
+
+  osc.type = "sine";
+  osc.frequency.value = frequency;
+  shimmer.type = "sine";
+  shimmer.frequency.value = frequency * 2.01;
+
+  const now = audioContext.currentTime;
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(0.16, now + 0.025);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration * 1.8);
+  shimmerGain.gain.setValueAtTime(0.0001, now);
+  shimmerGain.gain.exponentialRampToValueAtTime(0.035, now + 0.02);
+  shimmerGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+  osc.connect(gain).connect(audioContext.destination);
+  shimmer.connect(shimmerGain).connect(audioContext.destination);
+  osc.start(now); shimmer.start(now);
+  osc.stop(now + duration * 1.9);
+  shimmer.stop(now + duration);
+  activeOscillators.push(osc, shimmer);
+}
+
+function scheduleCarol() {
+  if (!musicPlaying) return;
+  const [name, beat] = carol[noteIndex];
+  playBell(NOTE[name], beat);
+  noteIndex = (noteIndex + 1) % carol.length;
+  musicTimer = setTimeout(scheduleCarol, beat * 480);
+}
+
+async function startMusic() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) {
+    musicStatus.textContent = "Trình duyệt này không hỗ trợ phát nhạc";
+    return;
+  }
+  if (!audioContext || audioContext.state === "closed") audioContext = new AudioCtx();
+  if (audioContext.state === "suspended") await audioContext.resume();
+  musicPlaying = true;
+  musicButton.textContent = "❚❚ Tạm dừng nhạc";
+  musicButton.setAttribute("aria-pressed", "true");
+  musicStatus.textContent = "♪ We Wish You a Merry Christmas";
+  scheduleCarol();
+}
+
+function stopMusic() {
+  musicPlaying = false;
+  clearTimeout(musicTimer);
+  musicButton.textContent = "▶ Phát nhạc Noel";
+  musicButton.setAttribute("aria-pressed", "false");
+  musicStatus.textContent = "Nhạc đang tạm dừng";
+}
+
+musicButton.addEventListener("click", () => {
+  if (musicPlaying) stopMusic();
+  else startMusic();
+});

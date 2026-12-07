@@ -9,7 +9,10 @@
 </head>
 <body>
   <main class="christmas-scene" id="scene" aria-label="Khung cảnh Giáng Sinh">
-    <img class="tree-photo" src="cay-thong-noel.jpg" alt="Cây thông Noel phủ tuyết và những hộp quà">
+    <picture class="tree-picture">
+      <source media="(max-width: 700px)" srcset="cay-thong-noel-mobile.jpg">
+      <img class="tree-photo" src="cay-thong-noel.jpg" alt="Cây thông Noel phủ tuyết và những hộp quà">
+    </picture>
 
     <div class="shade"></div>
     <div class="headline">
@@ -29,16 +32,10 @@
     <div class="ornament-glow glow-8"></div>
     <div class="ornament-glow glow-9"></div>
 
-    <!-- Ông già Noel và xe tuần lộc bay ngang bầu trời -->
-    <div class="santa-flight" aria-hidden="true">
-      <div class="santa-trail"></div>
-      <div class="santa-art">
-        <span class="reindeer">🦌 🦌</span>
-        <span class="sleigh">🛷</span>
-        <span class="santa">🎅</span>
-      </div>
+    <div class="music-control">
+      <button id="musicButton" type="button" aria-pressed="false">▶ Phát nhạc Noel</button>
+      <span id="musicStatus">We Wish You a Merry Christmas</span>
     </div>
-
     <div class="bottom-note">✦ Chạm vào màn hình để gọi một cơn mưa tuyết ✦</div>
     <div class="touch-message" id="touchMessage">Merry Christmas ✨</div>
     <canvas id="snowCanvas" aria-hidden="true"></canvas>
