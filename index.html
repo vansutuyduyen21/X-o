@@ -2,77 +2,47 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Giáng Sinh An Lành</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      min-height: 100vh;
-      background: radial-gradient(circle at top, #1b3b5a, #08131e 75%);
-      color: #fff;
-      font-family: system-ui, -apple-system, sans-serif;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      text-align: center;
-      padding: 20px;
-    }
-    h1 {
-      font-size: clamp(2rem, 5vw, 3.5rem);
-      color: #ffd166;
-      text-shadow: 0 0 18px rgba(255, 209, 102, 0.5);
-      margin-bottom: 12px;
-    }
-    p {
-      font-size: 1.15rem;
-      color: #e6f1ff;
-      max-width: 520px;
-      line-height: 1.6;
-      margin-bottom: 28px;
-    }
-    .tree {
-      font-size: clamp(4rem, 12vw, 7rem);
-      line-height: 1;
-      filter: drop-shadow(0 0 20px rgba(46, 204, 113, 0.45));
-      user-select: none;
-    }
-    .snowflake {
-      position: fixed;
-      top: -20px;
-      color: #fff;
-      pointer-events: none;
-      animation: fall linear forwards;
-      opacity: 0.9;
-    }
-    @keyframes fall {
-      to {
-        transform: translateY(110vh) translateX(30px);
-      }
-    }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#24140f">
+  <title>Christmas Wonderland</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="tree">🎄</div>
-  <h1>Merry Christmas!</h1>
-  <p>Chúc bạn và gia đình một mùa Giáng sinh ấm áp, bình yên và ngập tràn niềm vui.</p>
+  <main class="christmas-scene" id="scene" aria-label="Khung cảnh Giáng Sinh">
+    <img class="tree-photo" src="cay-thong-noel.jpg" alt="Cây thông Noel phủ tuyết và những hộp quà">
 
-  <script>
-    function createSnowflake() {
-      const flake = document.createElement('div');
-      flake.className = 'snowflake';
-      flake.textContent = '❄';
-      flake.style.left = Math.random() * 100 + 'vw';
-      flake.style.fontSize = (Math.random() * 14 + 10) + 'px';
-      const duration = Math.random() * 4 + 4;
-      flake.style.animationDuration = duration + 's';
-      document.body.appendChild(flake);
+    <div class="shade"></div>
+    <div class="headline">
+      <p class="eyebrow">A little Christmas magic</p>
+      <h1>Merry Christmas</h1>
+      <p class="wish">Chúc bạn một mùa Giáng Sinh an lành, ấm áp và ngập tràn yêu thương</p>
+    </div>
 
-      setTimeout(() => flake.remove(), duration * 1000);
-    }
+    <!-- Vệt sáng lấp lánh đặt tại những quả châu trên cây thông -->
+    <div class="ornament-glow glow-1"></div>
+    <div class="ornament-glow glow-2"></div>
+    <div class="ornament-glow glow-3"></div>
+    <div class="ornament-glow glow-4"></div>
+    <div class="ornament-glow glow-5"></div>
+    <div class="ornament-glow glow-6"></div>
+    <div class="ornament-glow glow-7"></div>
+    <div class="ornament-glow glow-8"></div>
+    <div class="ornament-glow glow-9"></div>
 
-    setInterval(createSnowflake, 180);
-  </script>
+    <!-- Ông già Noel và xe tuần lộc bay ngang bầu trời -->
+    <div class="santa-flight" aria-hidden="true">
+      <div class="santa-trail"></div>
+      <div class="santa-art">
+        <span class="reindeer">🦌 🦌</span>
+        <span class="sleigh">🛷</span>
+        <span class="santa">🎅</span>
+      </div>
+    </div>
+
+    <div class="bottom-note">✦ Chạm vào màn hình để gọi một cơn mưa tuyết ✦</div>
+    <div class="touch-message" id="touchMessage">Merry Christmas ✨</div>
+    <canvas id="snowCanvas" aria-hidden="true"></canvas>
+  </main>
+  <script src="script.js"></script>
 </body>
 </html>
