@@ -112,7 +112,7 @@ let rot=0,vel=.28,drag=false,lastX=0,moved=0;
 cv.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;moved=0;cv.setPointerCapture(e.pointerId)});
 cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-lastX;lastX=e.clientX;moved+=Math.abs(dx);rot+=dx*.008;vel=dx*.05});
 cv.addEventListener('pointermove',e=>{if(!drag)cv.style.cursor=gifts.some(g=>g.state==='idle'&&hitGift(g,e.clientX,e.clientY))?'pointer':''});
-cv.addEventListener('pointerup',e=>{drag=false;if(moved<5&&!clickGift(e.clientX,e.clientY)&&!clickPet(e.clientX,e.clientY))launch(e.clientX,e.clientY);if(Math.abs(vel)<.28)vel=.28*Math.sign(vel||1)});
+cv.addEventListener('pointerup',e=>{drag=false;if(moved<5&&!clickGift(e.clientX,e.clientY)&&!clickPet(e.clientX,e.clientY)&&!clickMoon(e.clientX,e.clientY))launch(e.clientX,e.clientY);if(Math.abs(vel)<.28)vel=.28*Math.sign(vel||1)});
 
 /* ---------- Chiếu 3D ---------- */
 const CAM=3.2, TILT=.22;
@@ -303,6 +303,7 @@ function drawSparks(dt){
 let rockets=[],fw=[],flash=0,flashX=0,flashY=0,flashC='#fff',nextAuto=2.5;
 const fwCols=['#ff4d6d','#ffd166','#6ee7ff','#ffffff','#7dffb3','#ff9f43','#c9a7ff','#ff6bd6'];
 function launch(tx,ty){
+  if(typeof show!=='undefined'&&show)return;   // đang bắn chữ thì dừng mọi pháo hoa khác
   const x=rnd(-30,30)+tx;
   rockets.push({x:tx+rnd(-20,20),y:baseY,tx:tx,ty:Math.min(ty,H*.55),v:H*(.85+Math.random()*.25),c:fwCols[Math.floor(Math.random()*fwCols.length)]});
 }
@@ -334,10 +335,10 @@ function updateFireworks(dt,time){
   if(flash>0){glow(flashX,flashY,Math.min(W,H)*.5*flash+40,flashC,flash*.22);flash-=dt*2.2}
   // tên lửa
   for(const r of rockets){
-    r.y-=r.v*dt;r.x+=(r.tx-r.x)*dt*1.5;
+    r.y-=r.v*dt;r.x+=(r.vx!==undefined)?r.vx*dt:(r.tx-r.x)*dt*1.5;
     fw.push({x:r.x,y:r.y,vx:rnd(-12,12),vy:rnd(10,40),c:'#ffe2a8',l:1,d:.45,g:0,drag:.95,tiny:1});
     glow(r.x,r.y,9,'#fff',.8);
-    if(r.y<=r.ty){r.dead=1;explode(r.x,r.y,r.c)}
+    if(r.y<=r.ty){r.dead=1;if(r.cb)r.cb(r.x,r.y);else explode(r.x,r.y,r.c)}
   }
   rockets=rockets.filter(r=>!r.dead);
   // hạt
@@ -690,6 +691,106 @@ function drawCrystals(dt,time){
   }
 }
 
+
+/* ---------- Màn pháo hoa: 8 phát pháo = 8 chữ cái của "Tuyết Xảo" ---------- */
+const SHOW_TEXT='Tuyết Xảo'.normalize('NFC');
+let show=null,showT=7,letterCache=null,textKey='',textHalf=100;
+function sampleText(){
+  const key=W+'x'+H;if(letterCache&&textKey===key)return letterCache;
+  const c=document.createElement('canvas');c.width=1000;c.height=360;const g=c.getContext('2d');
+  g.textBaseline='middle';g.textAlign='left';
+  const fam="Georgia,'Times New Roman',serif";
+  let fs=200;g.font=`italic 700 ${fs}px ${fam}`;
+  fs=Math.floor(fs*900/g.measureText(SHOW_TEXT).width);g.font=`italic 700 ${fs}px ${fam}`;
+  const total=g.measureText(SHOW_TEXT).width;
+  g.fillStyle='#fff';g.strokeStyle='#fff';g.lineWidth=fs*.035;g.lineJoin='round';
+  const raw=[];
+  for(let i=0;i<SHOW_TEXT.length;i++){            // mỗi chữ cái vẽ riêng đúng vị trí của nó
+    const ch=SHOW_TEXT[i];if(ch===' ')continue;
+    g.clearRect(0,0,1000,360);
+    const x0=500-total/2+g.measureText(SHOW_TEXT.slice(0,i)).width;
+    g.fillText(ch,x0,190);g.strokeText(ch,x0,190);
+    raw.push({ch,d:g.getImageData(0,0,1000,360).data});
+  }
+  let step=5,sets;
+  const run=()=>{sets=raw.map(r=>{const pts=[];for(let y=0;y<360;y+=step)for(let x=0;x<1000;x+=step)if(r.d[(y*1000+x)*4+3]>140)pts.push([x,y]);return pts})};
+  const count=()=>sets.reduce((n,p)=>n+p.length,0);
+  run();while(count()>2300&&step<10){step++;run()}
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(const pts of sets)for(const [x,y] of pts){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+  const sc=Math.min(W*.84,980)/(x1-x0),mx=(x0+x1)/2,my=(y0+y1)/2;
+  textHalf=(y1-y0)*sc/2;
+  letterCache=sets.map((pts,i)=>{
+    const P=pts.map(([x,y])=>[(x-mx)*sc,(y-my)*sc]);
+    const lx=P.reduce((a,p)=>a+p[0],0)/P.length,ly=P.reduce((a,p)=>a+p[1],0)/P.length;
+    return {ch:raw[i].ch,pts:P,lx,ly};
+  });
+  textKey=key;return letterCache;
+}
+const showCols=[[255,209,102],[255,150,190],[140,205,255]];
+function showColor(f){
+  f=Math.max(0,Math.min(1,f))*2;const i=Math.min(1,Math.floor(f)),t=f-i,a=showCols[i],b=showCols[i+1];
+  return a.map((v,k)=>Math.round(v+(b[k]-v)*t)).join(',');
+}
+function startShow(){
+  if(show)return;
+  const letters=sampleText();
+  const sub=document.querySelector('.title p').getBoundingClientRect();   // chữ nằm ngay dưới "By: Lê Tuấn"
+  show={t:0,ty0:sub.bottom+10+textHalf,letters,parts:[],booms:0,launched:0,holdEnd:Infinity};
+  rockets=[];                                   // dừng các quả pháo khác đang bay
+}
+function boomLetter(i,x,y){
+  if(!show)return;
+  const L=show.letters[i],wd=Math.min(W*.84,980),rs=Math.max(1.3,Math.min(2.5,W/520));
+  for(const [px,py] of L.pts)show.parts.push({sx:x,sy:y,tx:cx+px+rnd(-1.3,1.3),ty:show.ty0+py+rnd(-1.3,1.3),px:x,py:y,t0:show.t,
+    d:rnd(.7,1.15),dl:rnd(0,.05),tw:rnd(0,TAU),fade:rnd(0,1),r:rs*rnd(.8,1.2),col:showColor(px/wd+.5)});
+  for(let k=0;k<46;k++){const a=rnd(0,TAU),v=rnd(80,300);fw.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,c:k%3?'#ffe9b0':'#ffffff',l:1,d:rnd(.45,.9),g:30,drag:.95})}
+  (show.rings=show.rings||[]).push({x,y,l:1});
+  flash=.8;flashX=x;flashY=y;flashC='#ffe9b0';
+  show.booms++;
+  if(show.booms===show.letters.length)show.holdEnd=show.t+4.2;
+}
+function drawTextShow(dt,time){
+  showT-=dt;if(!show&&showT<=0)startShow();
+  if(!show)return;
+  show.t+=dt;
+  // bắn một loạt 8 viên cùng lúc, mỗi viên nổ thành một chữ cái; tốc độ theo quãng đường để cả 8 nổ cùng một lúc
+  if(show.launched===0&&show.t>=.6){
+    show.launched=show.letters.length;
+    show.letters.forEach((L,i)=>{
+      const ty=show.ty0+L.ly,dist=baseY-ty;
+      const x0=cx+L.lx*.7;
+      rockets.push({x:x0,y:baseY,tx:cx+L.lx,ty,v:dist/1.15,vx:(cx+L.lx-x0)/1.15,c:'#fff3c0',cb:(x,y)=>boomLetter(i,x,y)});
+    });
+  }
+  ctx.globalCompositeOperation='lighter';
+  let alive=0;const FL=1.8;
+  for(const p of show.parts){
+    const lt=show.t-p.t0;
+    if(lt<p.dl){alive++;continue}
+    const u=Math.max(0,Math.min(1,(lt-p.dl)/p.d)),e=1-Math.pow(1-u,4);
+    let x=p.sx+(p.tx-p.sx)*e+(1-e)*Math.sin(u*10+p.tw)*5;
+    let y=p.sy+(p.ty-p.sy)*e+(1-e)*Math.cos(u*10+p.tw)*5;
+    let a=1;
+    if(u>=1){x+=Math.sin(time*2+p.tw)*.6;y+=Math.cos(time*2.3+p.tw)*.6}
+    const fu=(show.t-show.holdEnd-p.fade)/FL;
+    if(fu>0){if(fu>=1)continue;y+=fu*fu*H*.12;a=1-fu}
+    alive++;
+    const tw=.72+.28*Math.sin(time*7+p.tw);
+    if(u<.5){ctx.fillStyle=`rgba(255,246,214,${.2*a*(1-u*2)})`;ctx.beginPath();ctx.arc(x,y,p.r*4,0,TAU);ctx.fill()}
+    if(u<1){ctx.strokeStyle=`rgba(${p.col},${.55*a})`;ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(p.px,p.py);ctx.lineTo(x,y);ctx.stroke()}
+    ctx.fillStyle=`rgba(${p.col},${.13*a})`;ctx.beginPath();ctx.arc(x,y,p.r*2.4,0,TAU);ctx.fill();
+    ctx.fillStyle=`rgba(255,255,255,${a*tw})`;ctx.beginPath();ctx.arc(x,y,p.r*.75,0,TAU);ctx.fill();
+    ctx.fillStyle=`rgba(${p.col},${a*tw*.9})`;ctx.beginPath();ctx.arc(x,y,p.r,0,TAU);ctx.globalAlpha=.8;ctx.fill();ctx.globalAlpha=1;
+    p.px=x;p.py=y;
+  }
+  if(show.rings){for(const r of show.rings){r.l-=dt/.55;if(r.l>0){const rr=Math.max(50,textHalf*1.2)*(1-r.l*r.l);ctx.strokeStyle=`rgba(255,235,170,${r.l*.8})`;ctx.lineWidth=2.5*r.l+.5;ctx.beginPath();ctx.arc(r.x,r.y,rr,0,TAU);ctx.stroke();ctx.fillStyle=`rgba(255,240,200,${r.l*.18})`;ctx.fill()}}show.rings=show.rings.filter(r=>r.l>0)}
+  ctx.globalCompositeOperation='source-over';
+  if(show.booms===show.letters.length&&alive===0){show=null;showT=42}
+}
+addEventListener('keydown',e=>{if(e.key==='t'||e.key==='T')startShow()});
+function clickMoon(px,py){const mr=Math.min(W,H)*.045;if(Math.hypot(px-W*.82,py-H*.2)<mr*2.2){startShow();return true}return false}
+
 /* ---------- Lấp lánh trên chữ ---------- */
 const titleEl=document.querySelector('.title h1');
 let tsp=[];
@@ -796,6 +897,7 @@ function frame(now){
   drawBackground(time);
   updateFireworks(dt,time);
   drawSleigh(dt,time);
+  drawTextShow(dt,time);
   drawRibbons(time,'back');
   drawPets(dt,time,'body');
   drawTree(time);
